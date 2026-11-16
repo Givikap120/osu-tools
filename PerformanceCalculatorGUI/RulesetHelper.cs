@@ -318,6 +318,9 @@ namespace PerformanceCalculatorGUI
                 { HitResult.Miss, countMiss }
             };
 
+            if (usingClassicSliderAccuracy)
+                return result;
+
             result[HitResult.LargeTickHit] = countLargeTicks - (int)countLargeTickMisses;
             result[HitResult.LargeTickMiss] = (int)countLargeTickMisses;
             result[usingClassicSliderAccuracy ? HitResult.SmallTickHit : HitResult.SliderTailHit] = countSmallTicks - (int)countSliderTailMisses;
@@ -542,17 +545,16 @@ namespace PerformanceCalculatorGUI
             double total = 6 * countGreat + 2 * countGood + countMeh;
             double max = 6 * (countGreat + countGood + countMeh + countMiss);
 
-            if (!usingClassicSliderAccuracy && statistics.TryGetValue(HitResult.SliderTailHit, out int countSliderTailHit))
+            if (!usingClassicSliderAccuracy)
             {
                 int countSliders = beatmap.HitObjects.Count(x => x is Slider);
+                int countSliderTailHit = statistics.GetValueOrDefault(HitResult.SliderTailHit);
 
                 total += 3 * countSliderTailHit;
                 max += 3 * countSliders;
-            }
 
-            if (!usingClassicSliderAccuracy && statistics.TryGetValue(HitResult.LargeTickMiss, out int countLargeTicksMiss))
-            {
                 int countLargeTicks = beatmap.HitObjects.Sum(obj => obj.NestedHitObjects.Count(x => x is SliderTick or SliderRepeat));
+                int countLargeTicksMiss = statistics.GetValueOrDefault(HitResult.LargeTickMiss);
                 int countLargeTickHit = countLargeTicks - countLargeTicksMiss;
 
                 total += 0.6 * countLargeTickHit;
