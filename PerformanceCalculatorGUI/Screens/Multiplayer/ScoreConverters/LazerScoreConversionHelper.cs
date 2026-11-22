@@ -2,7 +2,9 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using System.Linq;
 using osu.Game.Beatmaps;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Osu.Scoring;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
@@ -17,9 +19,12 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer.ScoreConverters
         {
             ScoreInfo score = converter.ScoreInfo;
             IBeatmap beatmap = converter.Beatmap.Beatmap;
+            Mod[] modsWithoutNofail = score.Mods.Where(m => m is not ModNoFail).ToArray();
 
             var scoreMultiplierCalculator = new OsuScoreMultiplierCalculatorV2(new ScoreMultiplierContext(beatmap.Difficulty, score));
-            return scoreMultiplierCalculator.CalculateFor(score.Mods);
+            double multiplier = scoreMultiplierCalculator.CalculateFor(modsWithoutNofail);
+
+            return multiplier;
         }
 
         public static long GetBonusScore(ScoreConverter converter)

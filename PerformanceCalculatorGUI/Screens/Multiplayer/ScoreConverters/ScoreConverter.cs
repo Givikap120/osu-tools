@@ -2,10 +2,8 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
-using System.Linq;
 using osu.Game.Beatmaps;
 using osu.Game.Online.API.Requests.Responses;
-using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
 using PerformanceCalculatorGUI.Configuration;
 
@@ -66,9 +64,6 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer.ScoreConverters
         private long getCustomLazerScore()
         {
             long lazerScore = Source == ScoreType.Lazer ? TotalScore : LazerScoreConversionHelper.CalculateScore(this);
-
-            if (ScoreInfo.Mods.Any(m => m is ModNoFail))
-                lazerScore *= 2;
 
             double normalizedScore = (double)lazerScore / 1_000_000;
 
