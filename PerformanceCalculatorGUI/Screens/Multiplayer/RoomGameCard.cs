@@ -154,28 +154,20 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer
 
                 foreach (string team in teams)
                     foreach (var score in game.Scores.Where(s => game.TeamFor(s) == team).OrderByDescending(s => s.TotalScore))
-                        if (hasMap(score))
-                            ScoreCards.Add(new RoomScoreCard(history, game, score, columnContents));
+                        ScoreCards.Add(new RoomScoreCard(history, game, score, columnContents));
 
                 foreach (var score in game.Scores.Where(s => game.TeamFor(s) is not ("red" or "blue")).OrderByDescending(s => s.TotalScore))
-                    if (hasMap(score))
-                        ScoreCards.Add(new RoomScoreCard(history, game, score, columnContents));
+                    ScoreCards.Add(new RoomScoreCard(history, game, score, columnContents));
 
                 content.Add(teamFooter = new TeamFooter(this));
             }
             else
             {
                 foreach (var score in game.Scores.OrderByDescending(s => s.TotalScore))
-                    if (hasMap(score))
-                        ScoreCards.Add(new RoomScoreCard(history, game, score, columnContents));
+                    ScoreCards.Add(new RoomScoreCard(history, game, score, columnContents));
             }
 
             IncludeInSummary.BindValueChanged(c => cardDim.Alpha = c.NewValue ? 0 : 0.5f, true);
-        }
-
-        private bool hasMap(SoloScoreInfo score)
-        {
-            return history.Beatmaps.GetValueOrDefault(score.BeatmapID) != null;
         }
 
         private OsuClickableContainer createHeader(OverlayColourProvider colours, LargeTextureStore textures, GameHost host)
@@ -209,7 +201,7 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer
             string matchInfo = $"{game.Details.StartedAt?.ToLocalTime():yyyy-MM-dd HH:mm:ss} · {mode}";
             string freestyleInfo = game.Freestyle ? " · Freestyle" : string.Empty;
             string matchType = $" · {game.Details.RoomType.Replace('_', ' ')}";
-            string beatmapTitle = set == null ? $"Unavailable beatmap ({game.BeatmapId})" : $"{set.Artist} — {set.Title}";
+            string beatmapTitle = set == null ? $"deleted beatmap ({game.BeatmapId})" : $"{set.Artist} — {set.Title}";
             if (!game.Freestyle && beatmap != null)
                 beatmapTitle += $" [{beatmap.Version}]";
 

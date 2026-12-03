@@ -14,22 +14,22 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer.ScoreConverters
         public ScoreType Source { get; private set; }
         public double UniversalComboScore { get; private set; }
         public ScoreInfo ScoreInfo { get; private set; }
-        public WorkingBeatmap Beatmap { get; private set; }
+        public WorkingBeatmap? Beatmap { get; private set; }
         public long TotalScore => ScoreInfo.TotalScore;
 
-        public ScoreConverter(SettingsManager configManager, SoloScoreInfo score, RoomBeatmap roomBeatmap, ScoreType source)
+        public ScoreConverter(SettingsManager configManager, SoloScoreInfo score, RoomBeatmap? roomBeatmap, ScoreType source)
         {
-            long beatmapId = score.BeatmapID > 0 ? score.BeatmapID : roomBeatmap.Id;
+            long beatmapId = score.BeatmapID > 0 ? score.BeatmapID : roomBeatmap?.Id ?? 0;
 
-            if (beatmapId <= 0)
-                throw new ArgumentException("The score has no valid beatmap ID.");
-
-            Beatmap = ProcessorWorkingBeatmap.FromFileOrId(beatmapId.ToString(), cachePath: configManager.GetBindable<string>(Settings.CachePath).Value);
+            if (roomBeatmap != null && beatmapId > 0)
+            {
+                Beatmap = ProcessorWorkingBeatmap.FromFileOrId(beatmapId.ToString(), cachePath: configManager.GetBindable<string>(Settings.CachePath).Value);
+            }
 
             var ruleset = RulesetHelper.GetRulesetFromLegacyID(score.RulesetID);
             var mods = Array.ConvertAll(score.Mods, mod => mod.ToMod(ruleset));
 
-            ScoreInfo = score.ToScoreInfo(mods, Beatmap.BeatmapInfo);
+            ScoreInfo = score.ToScoreInfo(mods, Beatmap?.BeatmapInfo);
             ScoreInfo.Ruleset = ruleset.RulesetInfo;
             ScoreInfo.Statistics = new(score.Statistics);
             ScoreInfo.MaximumStatistics = new(score.MaximumStatistics);
@@ -47,7 +47,7 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer.ScoreConverters
 
         public long GetScoreForType(ScoreType type)
         {
-            if (type == Source || type == ScoreType.None)
+            if (type == ScoreType.None)
                 return TotalScore;
 
             return type switch
@@ -73,6 +73,9 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer.ScoreConverters
 
         private double calculatePerformance()
         {
+            if (Beatmap == null)
+                return 0;
+
             var ruleset = RulesetHelper.GetRulesetFromLegacyID(ScoreInfo.RulesetID);
 
             var difficultyCalculator = ruleset.CreateDifficultyCalculator(Beatmap);

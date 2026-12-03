@@ -71,7 +71,7 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer
         private void load(OverlayColourProvider colours, GameHost host)
         {
             var ruleset = RulesetHelper.GetRulesetFromLegacyID(Score.RulesetID);
-            var beatmap = history.Beatmaps.GetValueOrDefault(Score.BeatmapID) ?? throw new InvalidOperationException($"Could not find beatmap with ID {Score.BeatmapID} in history.");
+            var beatmap = history.Beatmaps.GetValueOrDefault(Score.BeatmapID);
 
             Enum.TryParse<CountryCode>(history.Users.GetValueOrDefault(Score.UserID)?.CountryCode, true, out var country);
 
@@ -151,7 +151,7 @@ namespace PerformanceCalculatorGUI.Screens.Multiplayer
                         {
                             RelativeSizeAxes = Axes.Both,
                             Padding = new MarginPadding { Left = 17, Right = 8 },
-                            Child = text(beatmap.Version, 13, colours.Content2).With(t =>
+                            Child = text(beatmap?.Version ?? "Unknown", 13, colours.Content2).With(t =>
                             {
                                 t.Anchor = Anchor.CentreLeft;
                                 t.Origin = Anchor.CentreLeft;
