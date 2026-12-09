@@ -54,6 +54,9 @@ namespace PerformanceCalculatorGUI.Screens
 
         private ExtendedUserModSelectOverlay userModsSelectOverlay = null!;
 
+        private Container mainContainer = null!;
+        private Container introContainer = null!;
+
         private GridContainer beatmapImportContainer = null!;
         private LabelledTextBox beatmapFileTextBox = null!;
         private LabelledTextBox beatmapIdTextBox = null!;
@@ -161,6 +164,9 @@ namespace PerformanceCalculatorGUI.Screens
         [BackgroundDependencyLoader]
         private void load(OsuColour osuColour)
         {
+            createIntroScreen();
+            createMainScreen(osuColour);
+
             InternalChildren = new Drawable[]
             {
                 new Box
@@ -169,7 +175,230 @@ namespace PerformanceCalculatorGUI.Screens
                     Colour = colourProvider.Background6,
                     Alpha = 0.85f
                 },
-                new GridContainer
+                introContainer,
+                mainContainer
+            };
+
+            beatmapDataContainer.Hide();
+            userModsSelectOverlay.Hide();
+
+            beatmapFileTextBox.Current.BindValueChanged(filePath => { changeBeatmap(filePath.NewValue, true); });
+            beatmapIdTextBox.OnCommit += (_, _) => { changeBeatmap(beatmapIdTextBox.Current.Value, true); };
+
+            beatmapImportTypeSwitch.Current.BindValueChanged(val =>
+            {
+                if (val.NewValue)
+                {
+                    beatmapImportContainer.ColumnDimensions = new[]
+                    {
+                        new Dimension(),
+                        new Dimension(GridSizeMode.Absolute),
+                        new Dimension(GridSizeMode.AutoSize)
+                    };
+                }
+                else
+                {
+                    beatmapImportContainer.ColumnDimensions = new[]
+                    {
+                        new Dimension(GridSizeMode.Absolute),
+                        new Dimension(),
+                        new Dimension(GridSizeMode.AutoSize)
+                    };
+                }
+            });
+
+            accuracyTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+            goodsTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+            mehsTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+            missesTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+            largeTickMissesTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+            sliderTailMissesTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+            comboTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+            scoreTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
+
+            fullScoreDataSwitch.Current.BindValueChanged(val => updateAccuracyParams(val.NewValue, true));
+
+            appliedMods.BindValueChanged(modsChanged);
+            isLegacyScoreCheckBox.Current.BindValueChanged(isLegacyScoreChanged);
+            modDisplay.Current.BindTo(appliedMods);
+
+            ruleset.BindValueChanged(_ =>
+            {
+                resetCalculations(true);
+            });
+
+            if (RuntimeInfo.IsDesktop)
+            {
+                HotReloadCallbackReceiver.CompilationFinished += _ => Schedule(() =>
+                {
+                    calculateDifficultyAsync().ContinueWith(_ => calculatePerformance());
+                });
+            }
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            if (queuedScore != null)
+            {
+                introContainer.Hide();
+                populateSettingsFromScore(queuedScore.Value.ToString());
+                scoreIdTextBox.Text = queuedScore.Value.ToString();
+            }
+            else if (queuedBeatmap != null)
+            {
+                introContainer.Hide();
+                changeBeatmap(queuedBeatmap.Value.ToString(), true);
+                beatmapIdTextBox.Text = queuedBeatmap.Value.ToString();
+            }
+
+            queuedScore = null;
+            queuedBeatmap = null;
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            cancellationTokenSource?.Cancel();
+            modSettingChangeTracker?.Dispose();
+
+            appliedMods.UnbindAll();
+            appliedMods.Value = Array.Empty<Mod>();
+
+            difficultyCalculator.UnbindAll();
+            base.Dispose(isDisposing);
+        }
+
+        private void createIntroScreen()
+        {
+            LabelledNumberBox introScoreTextBox;
+            ExtendedLabelledTextBox introBeatmapTextBox;
+            FileChooserLabelledTextBox introFileChooserBox;
+
+            introContainer = new Container
+            {
+                RelativeSizeAxes = Axes.Both,
+                Children = new Drawable[]
+                {
+                    new Container
+                    {
+                        Anchor = Anchor.Centre,
+                        Origin = Anchor.Centre,
+                        AutoSizeAxes = Axes.Both,
+                        Masking = true,
+                        CornerRadius = 16,
+                        Children = new Drawable[]
+                        {
+                            new Box
+                            {
+                                RelativeSizeAxes = Axes.Both,
+                                Colour = colourProvider.Background4
+                            },
+                            new FillFlowContainer
+                            {
+                                AutoSizeAxes = Axes.Y,
+                                Width = 700,
+                                Anchor = Anchor.Centre,
+                                Origin = Anchor.Centre,
+                                Direction = FillDirection.Vertical,
+                                Padding = new MarginPadding(16) { Left = 4 },
+                                Spacing = new Vector2(8),
+                                Children = new Drawable[]
+                                {
+                                    introFileChooserBox = new FileChooserLabelledTextBox(configManager.GetBindable<string>(Settings.DefaultPath), ".osu")
+                                    {
+                                        RelativeSizeAxes = Axes.X,
+                                        Anchor = Anchor.Centre,
+                                        Origin = Anchor.Centre,
+                                        Label = "Beatmap File",
+                                        FixedLabelWidth = 100f,
+                                        PlaceholderText = "Click to select a beatmap file"
+                                    },
+                                    new OsuSpriteText
+                                    {
+                                        Anchor = Anchor.Centre,
+                                        Origin = Anchor.Centre,
+                                        Text = "or"
+                                    },
+                                    introBeatmapTextBox = new ExtendedLabelledTextBox
+                                    {
+                                        RelativeSizeAxes = Axes.X,
+                                        Anchor = Anchor.Centre,
+                                        Origin = Anchor.Centre,
+                                        FixedLabelWidth = 100f,
+                                        Label = "Beatmap ID",
+                                        PlaceholderText = "Enter a beatmap ID or link",
+                                        CommitOnFocusLoss = false,
+                                        SelectAllOnFocus = true
+                                    },
+                                    new OsuSpriteText
+                                    {
+                                        Anchor = Anchor.Centre,
+                                        Origin = Anchor.Centre,
+                                        Text = "or"
+                                    },
+                                    introScoreTextBox = new LabelledNumberBox
+                                    {
+                                        RelativeSizeAxes = Axes.X,
+                                        Anchor = Anchor.Centre,
+                                        Origin = Anchor.Centre,
+                                        FixedLabelWidth = 100f,
+                                        Label = "Score ID",
+                                        PlaceholderText = "Enter a score ID",
+                                    },
+                                    new RoundedButton
+                                    {
+                                        Anchor = Anchor.Centre,
+                                        Origin = Anchor.Centre,
+                                        Width = 250,
+                                        Text = "Load",
+                                        Margin = new MarginPadding { Top = 8 },
+                                        Action = () =>
+                                        {
+                                            bool hasScoreId = !string.IsNullOrEmpty(introScoreTextBox.Current.Value);
+                                            bool hasBeatmapId = !string.IsNullOrEmpty(introBeatmapTextBox.Current.Value);
+
+                                            if (hasScoreId && hasBeatmapId)
+                                            {
+                                                notificationDisplay.Display(new Notification("Please enter either beatmap ID or score ID"));
+                                                return;
+                                            }
+
+                                            if (hasScoreId)
+                                            {
+                                                populateSettingsFromScore(introScoreTextBox.Current.Value);
+                                            }
+                                            else if (hasBeatmapId)
+                                            {
+                                                changeBeatmap(introBeatmapTextBox.Current.Value, true);
+                                            }
+                                            else
+                                            {
+                                                introFileChooserBox.FlashColour(Colour4.Red, 200);
+                                                introBeatmapTextBox.FlashColour(Colour4.Red, 200);
+                                                introScoreTextBox.FlashColour(Colour4.Red, 200);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            introFileChooserBox.Current.BindValueChanged(filePath => { changeBeatmap(filePath.NewValue, true); });
+        }
+
+        private void createMainScreen(OsuColour osuColour)
+        {
+            mainContainer = new Container
+            {
+                Alpha = 0,
+                RelativeSizeAxes = Axes.Both,
+                Children = new Drawable[]
+                {
+                    new GridContainer
                 {
                     RelativeSizeAxes = Axes.Both,
                     ColumnDimensions = new[] { new Dimension() },
@@ -679,94 +908,8 @@ namespace PerformanceCalculatorGUI.Screens
                         }
                     }
                 }
+                }
             };
-
-            beatmapDataContainer.Hide();
-            userModsSelectOverlay.Hide();
-
-            beatmapFileTextBox.Current.BindValueChanged(filePath => { changeBeatmap(filePath.NewValue, true); });
-            beatmapIdTextBox.OnCommit += (_, _) => { changeBeatmap(beatmapIdTextBox.Current.Value, true); };
-
-            beatmapImportTypeSwitch.Current.BindValueChanged(val =>
-            {
-                if (val.NewValue)
-                {
-                    beatmapImportContainer.ColumnDimensions = new[]
-                    {
-                        new Dimension(),
-                        new Dimension(GridSizeMode.Absolute),
-                        new Dimension(GridSizeMode.AutoSize)
-                    };
-                }
-                else
-                {
-                    beatmapImportContainer.ColumnDimensions = new[]
-                    {
-                        new Dimension(GridSizeMode.Absolute),
-                        new Dimension(),
-                        new Dimension(GridSizeMode.AutoSize)
-                    };
-                }
-            });
-
-            accuracyTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-            goodsTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-            mehsTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-            missesTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-            largeTickMissesTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-            sliderTailMissesTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-            comboTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-            scoreTextBox.Value.BindValueChanged(_ => debouncedCalculatePerformance());
-
-            fullScoreDataSwitch.Current.BindValueChanged(val => updateAccuracyParams(val.NewValue, true));
-
-            appliedMods.BindValueChanged(modsChanged);
-            isLegacyScoreCheckBox.Current.BindValueChanged(isLegacyScoreChanged);
-            modDisplay.Current.BindTo(appliedMods);
-
-            ruleset.BindValueChanged(_ =>
-            {
-                resetCalculations(true);
-            });
-
-            if (RuntimeInfo.IsDesktop)
-            {
-                HotReloadCallbackReceiver.CompilationFinished += _ => Schedule(() =>
-                {
-                    calculateDifficultyAsync().ContinueWith(_ => calculatePerformance());
-                });
-            }
-        }
-
-        protected override void LoadComplete()
-        {
-            base.LoadComplete();
-
-            if (queuedScore != null)
-            {
-                populateSettingsFromScore(queuedScore.Value.ToString());
-                scoreIdTextBox.Text = queuedScore.Value.ToString();
-            }
-            else if (queuedBeatmap != null)
-            {
-                changeBeatmap(queuedBeatmap.Value.ToString(), true);
-                beatmapIdTextBox.Text = queuedBeatmap.Value.ToString();
-            }
-
-            queuedScore = null;
-            queuedBeatmap = null;
-        }
-
-        protected override void Dispose(bool isDisposing)
-        {
-            cancellationTokenSource?.Cancel();
-            modSettingChangeTracker?.Dispose();
-
-            appliedMods.UnbindAll();
-            appliedMods.Value = Array.Empty<Mod>();
-
-            difficultyCalculator.UnbindAll();
-            base.Dispose(isDisposing);
         }
 
         private ModSettingChangeTracker? modSettingChangeTracker;
@@ -928,6 +1071,9 @@ namespace PerformanceCalculatorGUI.Screens
             loadBackground();
 
             beatmapDataContainer.Show();
+
+            mainContainer.Show();
+            introContainer.Hide();
         }
 
         private Task calculateDifficultyAsync()
@@ -963,13 +1109,14 @@ namespace PerformanceCalculatorGUI.Screens
                 {
                     difficultyCalculator.Value = extendedDifficultyCalculator;
                     difficultyAttributesContainer.Attributes.Value = AttributeConversion.ToDictionary(difficultyAttributes);
-
-                    if (working.Beatmap?.HitObjects.Count > 1)
-                        strainVisualizer.TimeUntilFirstStrain.Value = (int)working.Beatmap.HitObjects[1].StartTime;
                 });
             }).ContinueWith(t =>
             {
-                Schedule(() => showError(t.Exception));
+                Schedule(() => 
+                {
+                    showError(t.Exception);
+                    //resetBeatmap();
+                });
             }, TaskContinuationOptions.OnlyOnFaulted);
         }
 

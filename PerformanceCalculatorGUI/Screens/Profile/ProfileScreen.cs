@@ -111,7 +111,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
         private const int max_api_scores = 200;
         private const int max_api_scores_in_one_query = 100;
 
-        public IEnumerable<ScoreInfo?> GetProfileScores() => scores.Children.Select(s => s.Score.ScoreInfoSource);
+        public IEnumerable<ScoreInfo?> GetProfileScores() => scores.Children.Select(s => (ScoreInfo)s.Score.Score);
 
         public ProfileScreen()
         {
@@ -243,6 +243,29 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                                 Height = username_container_height,
                                 RelativeSizeAxes = Axes.X,
                                 Depth = -1,
+                                ColumnDimensions = new[]
+                                {
+                                    new Dimension(),
+                                    new Dimension(GridSizeMode.Absolute, 130f),
+                                    new Dimension(GridSizeMode.Absolute, 150f)
+                                },
+                                RowDimensions = new[]
+                                {
+                                    new Dimension(GridSizeMode.AutoSize)
+                                },
+                                Content = new[]
+                                {
+                                    new Drawable[]
+                                    {
+                                        usernameTextBox,
+                                        //new FavouritesDropdown
+                                        //{
+                                        //    RelativeSizeAxes = Axes.X,
+                                        //    CurrentUsers = currentUsers
+                                        //},
+                                        calculationButton
+                                    }
+                                }
                             },
                         },
                         new Drawable[]
@@ -250,7 +273,8 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                             userPanelContainer = new Container
                             {
                                 RelativeSizeAxes = Axes.X,
-                                AutoSizeAxes = Axes.Y
+                                AutoSizeAxes = Axes.Y,
+                                Depth = 10
                             }
                         },
                         new Drawable[]
@@ -259,6 +283,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                             {
                                 RelativeSizeAxes = Axes.X,
                                 AutoSizeAxes = Axes.Y,
+                                Depth = 10,
                                 Children = new Drawable[]
                                 {
                                     switchesContainer = new FillFlowContainer
@@ -284,6 +309,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                             new OsuScrollContainer(Direction.Vertical)
                             {
                                 RelativeSizeAxes = Axes.Both,
+                                Depth = 10,
                                 Child = scores = new FillFlowContainer<ExtendedProfileScore>
                                 {
                                     RelativeSizeAxes = Axes.X,
@@ -588,11 +614,11 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                     var filteredPlays = new List<ExtendedScore>();
 
                     // List of all beatmap IDs in plays without duplicates
-                    var beatmapIDs = plays.Select(x => x.SoloScore.BeatmapID).Distinct().ToList();
+                    var beatmapIDs = plays.Select(x => x.Score.Beatmap?.OnlineID).Distinct().ToList();
 
-                    foreach (int id in beatmapIDs)
+                    foreach (int? id in beatmapIDs)
                     {
-                        var bestPlayOnBeatmap = plays.Where(x => x.SoloScore.BeatmapID == id).OrderByDescending(x => x.PerformanceAttributes?.Total).First();
+                        var bestPlayOnBeatmap = plays.Where(x => x.Score.Beatmap?.OnlineID == id).OrderByDescending(x => x.PerformanceAttributes?.Total).First();
                         filteredPlays.Add(bestPlayOnBeatmap);
                     }
 
