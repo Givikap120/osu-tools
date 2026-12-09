@@ -15,6 +15,7 @@ using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Scoring;
 using PerformanceCalculatorGUI.Components;
 using PerformanceCalculatorGUI.Configuration;
 using PerformanceCalculatorGUI.Screens.MyCollections;
@@ -61,7 +62,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
 
                 foreach (var drawableScore in scores.Children)
                 {
-                    var score = drawableScore.Score.ScoreInfoSource;
+                    var score = drawableScore.Score.Score;
                     if (score != null) collection.Scores.Add((CollectionScore)score);
                 }
 
@@ -76,11 +77,11 @@ namespace PerformanceCalculatorGUI.Screens.Profile
             for (int i = 0; i < scores.Children.Count; i++)
             {
                 var drawableScore = scores.Children[i];
-                var score = drawableScore.Score.ScoreInfoSource;
+                var score = drawableScore.Score.Score;
                 if (score == null || score is CollectionScore) continue;
 
-                var collectionScore = new CollectionScore(score, PpTarget.Master);
-                drawableScore.Score.ScoreInfoSource = collectionScore;
+                var collectionScore = new CollectionScore((ScoreInfo)score, PpTarget.Master);
+                drawableScore.Score.Score = collectionScore;
             }
         }
 

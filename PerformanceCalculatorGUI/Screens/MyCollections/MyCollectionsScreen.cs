@@ -364,7 +364,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
         public void DeleteScoreFromCollection(ExtendedProfileScore drawableScore)
         {
-            CurrentCollection!.Scores.Remove((CollectionScore)drawableScore.Score.ScoreInfoSource!);
+            CurrentCollection!.Scores.Remove((CollectionScore)drawableScore.Score.Score);
             collections.SaveCollection(CurrentCollection);
             drawableScores.Remove(drawableScore, true);
         }
@@ -379,11 +379,11 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
             switch (sortCriteria)
             {
                 case MyCollectionSortCriteria.Index:
-                    sortedScores = drawableScores.Children.OrderBy(x => CurrentCollection?.Scores.IndexOf((CollectionScore)x.Score.ScoreInfoSource!)).ToArray();
+                    sortedScores = drawableScores.Children.OrderBy(x => CurrentCollection?.Scores.IndexOf((CollectionScore)x.Score.Score)).ToArray();
                     break;
 
                 case MyCollectionSortCriteria.Name:
-                    sortedScores = drawableScores.Children.OrderBy(x => x.Score.ScoreInfoSource?.BeatmapInfo?.Metadata.Title).ToArray();
+                    sortedScores = drawableScores.Children.OrderBy(x => ((ScoreInfo)x.Score.Score).BeatmapInfo?.Metadata.Title).ToArray();
                     break;
 
                 case MyCollectionSortCriteria.Live:

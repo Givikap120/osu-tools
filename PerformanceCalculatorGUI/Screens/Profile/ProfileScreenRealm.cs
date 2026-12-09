@@ -179,7 +179,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                         tempScores.Add(new ExtendedScore(score, difficultyAttributes, perfAttributes));
                     }
 
-                    var topScore = tempScores.MaxBy(s => s.SoloScore.PP);
+                    var topScore = tempScores.MaxBy(s => s.Score.PP);
                     if (topScore == null)
                         continue;
 
@@ -193,7 +193,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                 if (token.IsCancellationRequested)
                     return;
 
-                var localOrdered = plays.OrderByDescending(x => x.SoloScore.PP).ToList();
+                var localOrdered = plays.OrderByDescending(x => x.Score.PP).ToList();
 
                 Schedule(() =>
                 {
@@ -206,7 +206,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
 
                 decimal totalLocalPP = 0;
                 for (var i = 0; i < localOrdered.Count; i++)
-                    totalLocalPP += (decimal)(Math.Pow(0.95, i) * (localOrdered[i].SoloScore.PP ?? 0));
+                    totalLocalPP += (decimal)(Math.Pow(0.95, i) * (localOrdered[i].Score.PP ?? 0));
 
                 decimal totalLivePP = player?.Statistics.PP ?? (decimal)0.0;
 

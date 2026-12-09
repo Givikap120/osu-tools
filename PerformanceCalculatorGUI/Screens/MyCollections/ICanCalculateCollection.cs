@@ -78,7 +78,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                 foreach (var drawableScore in target.Scores.Children)
                 {
                     var profileScore = drawableScore.Score;
-                    CollectionScore scoreInfo = (CollectionScore)profileScore.ScoreInfoSource!;
+                    CollectionScore scoreInfo = (CollectionScore)profileScore.Score;
                     double livePp = scoreInfo.PP ?? 0;
                     double currentPp = profileScore.PerformanceAttributes?.Total ?? 0;
 
@@ -113,7 +113,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
             foreach (var drawableScore in target.Scores.Children)
             {
-                CollectionScore scoreInfo = (CollectionScore)drawableScore.Score.ScoreInfoSource!;
+                CollectionScore scoreInfo = (CollectionScore)drawableScore.Score.Score;
                 drawableScore.LivePP = GetLivePP(target, scoreInfo);
             }
         }

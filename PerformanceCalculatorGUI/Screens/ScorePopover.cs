@@ -8,6 +8,7 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Platform;
 using osu.Game.Graphics.UserInterfaceV2;
+using osu.Game.Scoring;
 using osuTK;
 using PerformanceCalculatorGUI.Components;
 
@@ -29,9 +30,9 @@ namespace PerformanceCalculatorGUI.Screens
         {
             List<Drawable> result = [];
 
-            if (Score?.SoloScore.OnlineID > 1 || Score?.ScoreInfoSource.OnlineID > 1)
+            if (Score?.Score.OnlineID > 1)
             {
-                long onlineId = Math.Max(Score?.SoloScore.OnlineID ?? -1, Score?.ScoreInfoSource.OnlineID ?? -1);
+                long onlineId = Math.Max(Score?.Score.OnlineID ?? -1, Score?.Score.OnlineID ?? -1);
 
                 result.Add(new RoundedButton
                 {
@@ -45,10 +46,10 @@ namespace PerformanceCalculatorGUI.Screens
                 });
             }
 
-            if (Score?.SoloScore.LegacyScoreId > 1 || Score?.ScoreInfoSource.LegacyOnlineID > 1)
+            if (Score?.Score.LegacyOnlineID > 1)
             {
-                long onlineId = Math.Max((long?)Score.SoloScore.LegacyScoreId ?? -1, Score?.ScoreInfoSource.LegacyOnlineID ?? -1);
-                int rulesetId = Score.SoloScore.RulesetID;
+                long onlineId = Score?.Score.LegacyOnlineID ?? -1;
+                int rulesetId = ((ScoreInfo)Score.Score).RulesetID;
                 string rulesetName = RulesetHelper.GetRulesetFromLegacyID(rulesetId).ShortName;
 
                 result.Add(new RoundedButton

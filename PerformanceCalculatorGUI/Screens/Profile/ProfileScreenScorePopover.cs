@@ -6,6 +6,7 @@ using osu.Framework.Graphics;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Dialog;
+using osu.Game.Scoring;
 using PerformanceCalculatorGUI.Components;
 using PerformanceCalculatorGUI.Screens.MyCollections;
 
@@ -38,7 +39,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                     Text = "Add score to active collection",
                     Action = () =>
                     {
-                        collections.ActiveCollection.Scores.Insert(0, new CollectionScore(Score.ScoreInfoSource, PpTarget.Master));
+                        collections.ActiveCollection.Scores.Insert(0, new CollectionScore((ScoreInfo)Score.Score, PpTarget.Master));
                         collections.SaveCollection(collections.ActiveCollection);
                         PopOut();
                     }

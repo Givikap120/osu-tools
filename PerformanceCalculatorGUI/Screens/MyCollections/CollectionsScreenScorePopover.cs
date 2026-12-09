@@ -36,7 +36,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                 Text = "Add score to active collection",
                 Action = () =>
                 {
-                    collections.ActiveCollection.Scores.Insert(0, (CollectionScore)Score.ScoreInfoSource!);
+                    collections.ActiveCollection.Scores.Insert(0, (CollectionScore)Score.Score!);
                     collections.SaveCollection(collections.ActiveCollection);
                     PopOut();
                 }
