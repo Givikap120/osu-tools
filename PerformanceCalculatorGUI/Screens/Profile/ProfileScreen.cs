@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
@@ -13,6 +14,8 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Input.Events;
 using osu.Framework.Logging;
+using osu.Game.Beatmaps;
+using osu.Game.Database;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
@@ -20,7 +23,9 @@ using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osuTK;
 using osuTK.Graphics;
@@ -534,6 +539,9 @@ namespace PerformanceCalculatorGUI.Screens.Profile
 
                             var difficultyCalculator = rulesetInstance.CreateDifficultyCalculator(working);
                             var difficultyAttributes = difficultyCalculator.Calculate(mods);
+
+                            // adjustAccuracy(parsedScore, 0.99, difficultyCalculator);
+
                             var performanceCalculator = rulesetInstance.CreatePerformanceCalculator();
                             if (performanceCalculator == null)
                                 continue;
@@ -659,6 +667,25 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                     updateSorting(ProfileSortCriteria.Local);
                 });
             }, TaskContinuationOptions.None);
+        }
+
+        private void adjustAccuracy(Score score, double accuracy, DifficultyCalculator difficultyCalculator)
+        {
+            var beatmapProperty = typeof(DifficultyCalculator).GetProperty("Beatmap", BindingFlags.Instance | BindingFlags.NonPublic);
+            IBeatmap? beatmap = beatmapProperty?.GetValue(difficultyCalculator) as IBeatmap;
+
+            Dictionary<HitResult, int> statistics = new Dictionary<HitResult, int>();
+
+            int? sliderbreaks = score.ScoreInfo.IsLegacyScore ? null : score.ScoreInfo.Statistics.GetValueOrDefault(HitResult.LargeTickMiss);
+            int? sliderTailMisses = score.ScoreInfo.IsLegacyScore ? null : score.ScoreInfo.MaximumStatistics.GetValueOrDefault(HitResult.SliderTailHit) - score.ScoreInfo.Statistics.GetValueOrDefault(HitResult.SliderTailHit);
+
+            statistics = RulesetHelper.GenerateHitResultsForRuleset(ruleset.Value, accuracy, beatmap!, score.ScoreInfo.Mods, score.ScoreInfo.Statistics.GetValueOrDefault(HitResult.Miss), null, null, sliderbreaks, sliderTailMisses);
+
+            accuracy = RulesetHelper.GetAccuracyForRuleset(ruleset.Value, beatmap!, statistics, score.ScoreInfo.Mods);
+
+            score.ScoreInfo.Statistics = statistics;
+            score.ScoreInfo.Accuracy = accuracy;
+            score.ScoreInfo.Rank = StandardisedScoreMigrationTools.ComputeRank(score.ScoreInfo);
         }
 
         protected override void Dispose(bool isDisposing)
