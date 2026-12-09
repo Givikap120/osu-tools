@@ -1324,7 +1324,7 @@ namespace PerformanceCalculatorGUI.Screens
 
                     isLegacyScoreCheckBox.Current.Value = scoreInfo.IsLegacyScore;
 
-                    scoreTextBox.Value.Value = scoreInfo.LegacyTotalScore ?? 0;
+                    scoreTextBox.Value.Value = (int)(scoreInfo.LegacyTotalScore ?? 0);
                     scoreTextBox.Text = scoreInfo.LegacyTotalScore.ToString();
 
                     fullScoreDataSwitch.Current.Value = true;
