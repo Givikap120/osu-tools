@@ -243,29 +243,29 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                                 Height = username_container_height,
                                 RelativeSizeAxes = Axes.X,
                                 Depth = -1,
-                                ColumnDimensions = new[]
-                                {
-                                    new Dimension(),
-                                    new Dimension(GridSizeMode.Absolute, 130f),
-                                    new Dimension(GridSizeMode.Absolute, 150f)
-                                },
-                                RowDimensions = new[]
-                                {
-                                    new Dimension(GridSizeMode.AutoSize)
-                                },
-                                Content = new[]
-                                {
-                                    new Drawable[]
-                                    {
-                                        usernameTextBox,
-                                        //new FavouritesDropdown
-                                        //{
-                                        //    RelativeSizeAxes = Axes.X,
-                                        //    CurrentUsers = currentUsers
-                                        //},
-                                        calculationButton
-                                    }
-                                }
+                                //ColumnDimensions = new[]
+                                //{
+                                //    new Dimension(),
+                                //    new Dimension(GridSizeMode.Absolute, 130f),
+                                //    new Dimension(GridSizeMode.Absolute, 150f)
+                                //},
+                                //RowDimensions = new[]
+                                //{
+                                //    new Dimension(GridSizeMode.AutoSize)
+                                //},
+                                //Content = new[]
+                                //{
+                                //    new Drawable[]
+                                //    {
+                                //        usernameTextBox,
+                                //        new FavouritesDropdown
+                                //        {
+                                //            RelativeSizeAxes = Axes.X,
+                                //            CurrentUsers = currentUsers
+                                //        },
+                                //        calculationButton
+                                //    }
+                                //}
                             },
                         },
                         new Drawable[]
