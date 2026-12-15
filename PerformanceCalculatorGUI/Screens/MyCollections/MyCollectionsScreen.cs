@@ -78,6 +78,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
         private OverlaySortTabControl<MyCollectionSortCriteria> sortingTabControl = null!;
         private readonly Bindable<MyCollectionSortCriteria> sorting = new Bindable<MyCollectionSortCriteria>(MyCollectionSortCriteria.Difference);
+        public MyCollectionSortCriteria Sorting => sorting.Value;
 
         private bool isCalculating = false;
 
@@ -367,6 +368,11 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
             CurrentCollection!.Scores.Remove((CollectionScore)drawableScore.Score.Score);
             collections.SaveCollection(CurrentCollection);
             drawableScores.Remove(drawableScore, true);
+        }
+
+        public void RefreshSorting()
+        {
+            updateSorting(sorting.Value);
         }
 
         private void updateSorting(MyCollectionSortCriteria sortCriteria)
