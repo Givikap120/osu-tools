@@ -25,6 +25,7 @@ using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Dialog;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Scoring;
 using osuTK.Input;
 using PerformanceCalculatorGUI.Components;
@@ -304,6 +305,12 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
                 var rulesetInstance = ruleset.Value.CreateInstance();
 
+                double starRatingSum = 0.0;
+
+                bool tryCalculateFM = CurrentCollection.Name.Value.Contains("OWC", StringComparison.OrdinalIgnoreCase);
+                double starRatingSumFM = 0.0;
+                int index = 0;
+
                 foreach (CollectionScore score in CurrentCollection.Scores)
                 {
                     if (calculationCancellatonToken.IsCancellationRequested)
@@ -333,7 +340,33 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                     var perfAttributes = await (performanceCalculator?.CalculateAsync(parsedScore.ScoreInfo, difficultyAttributes, calculationCancellatonToken.Token))!.ConfigureAwait(false);
 
                     addScoreToUI(new ExtendedScore(score, livePP, difficultyAttributes, perfAttributes));
+
+                    starRatingSum += difficultyAttributes.StarRating;
+
+                    if (tryCalculateFM && difficultyCalculator != null)
+                    {
+                        // Freemod scores are only nomod, first one is Tiebreaker, and the freemods go right after it. We use <6 to not calculate nomod slots
+                        if (mods.Length == 0 && index > 6 && index != CurrentCollection.Scores.Count - 1)
+                        {
+                            var modsWithHidden = mods.Append(new OsuModHidden()).ToArray();
+                            var difficultyAttributesHidden = difficultyCalculator.Calculate(modsWithHidden);
+
+                            var modsWithHardRock = mods.Append(new OsuModHardRock()).ToArray();
+                            var difficultyAttributesHardRock = difficultyCalculator.Calculate(modsWithHardRock);
+
+                            starRatingSumFM += (difficultyAttributes.StarRating + difficultyAttributesHidden.StarRating + difficultyAttributesHardRock.StarRating) / 3;
+                        }
+                        else
+                        {
+                            starRatingSumFM += difficultyAttributes.StarRating;
+                        }
+                    }
+
+                    index++;
                 }
+
+                Console.WriteLine($"Average Star Rating: {starRatingSum / CurrentCollection.Scores.Count:F2}");
+                if (tryCalculateFM) Console.WriteLine($"Average Star Rating with FM: {starRatingSumFM / CurrentCollection.Scores.Count:F2}");
 
                 Schedule(() =>
                 {
