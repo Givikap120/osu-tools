@@ -2,6 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -76,6 +77,20 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                                     return;
                                 }
 
+                                if (newIndex == -1)
+                                {
+                                    for (int i = 0; i < scores.Count / 2; i++)
+                                    {
+                                        int j = scores.Count - 1 - i;
+                                        (scores[i], scores[j]) = (scores[j], scores[i]);
+                                    }
+
+                                    collections.SaveCollection(collection);
+                                    parent.RefreshSorting();
+                                    PopOut();
+                                    return;
+                                }
+
                                 newIndex = Math.Clamp(newIndex, 0, scores.Count - 1);
 
                                 if (newIndex != currentIndex)
@@ -84,9 +99,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                                     scores.Insert(newIndex, collectionScore);
 
                                     collections.SaveCollection(collection);
-
-                                    if (parent.Sorting == MyCollectionSortCriteria.Index)
-                                        parent.RefreshSorting();
+                                    parent.RefreshSorting();
                                 }
 
                                 PopOut();
