@@ -99,9 +99,9 @@ namespace PerformanceCalculatorGUI.Configuration
             return scores;
         }
 
-        public static ScoreInfo ReadScore(BinaryReader reader, int version)
+        public static ScoreInfo ReadScore(BinaryReader reader, int version, ScoreInfo? destination = null)
         {
-            var score = new ScoreInfo();
+            var score = destination ?? new ScoreInfo();
 
             score.ID = new Guid(reader.ReadBytes(16));
             score.ClientVersion = reader.ReadString();
@@ -211,5 +211,3 @@ namespace PerformanceCalculatorGUI.Configuration
         private static string? nullOnDefault(string s) => s == "" ? null : s;
     }
 }
-
-

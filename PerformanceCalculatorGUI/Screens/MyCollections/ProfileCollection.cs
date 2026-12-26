@@ -8,11 +8,17 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 {
     public class ProfileCollection : MyCollection
     {
-        [JsonProperty("player")]
+        [JsonProperty("player", Order = -2)]
         public Bindable<RecalculationPlayer> Player { get; private set; }
 
         [JsonProperty("bonus_pp")]
         public decimal BonusPp { get; set; }
+
+        [JsonConstructor]
+        private ProfileCollection()
+        {
+            Player = new Bindable<RecalculationPlayer>();
+        }
 
         public ProfileCollection(RecalculationPlayer player, int rulesetId)
         {

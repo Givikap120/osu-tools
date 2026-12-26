@@ -333,6 +333,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
             {
                 calculationCancellatonToken?.Cancel();
                 currentPlayer = null;
+                currentProfile = null;
                 switch (val.NewValue)
                 {
                     case ProfileCalculationType.Server:
@@ -464,7 +465,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
 
         private decimal playcountBonusPP = 0;
 
-        private Task calculateProfilesFromServer(string[] usernames)
+        private Task calculateProfilesFromServer(string[] usernames, Action<List<ExtendedScore>>? onCalculated = null)
         {
             if (usernames.Length < 1)
             {
@@ -586,6 +587,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                     {
                         Logger.Log(ex.ToString(), level: LogLevel.Error);
                         notificationDisplay.Display(new Notification($"Failed to calculate {username}: {ex.Message}"));
+                        onCalculated = null;
                     }
                 }
 
@@ -666,6 +668,9 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                     playcountBonusPP = Math.Max(playcountBonusPP, (decimal)(416.6667 * (1 - Math.Pow(0.995, localOrdered.Count))));
 
                     totalLocalPP += playcountBonusPP;
+
+                    if (!token.IsCancellationRequested)
+                        onCalculated?.Invoke(plays);
 
                     Schedule(() =>
                     {

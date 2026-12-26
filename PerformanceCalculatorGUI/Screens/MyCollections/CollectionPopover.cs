@@ -89,8 +89,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                                 {
                                     dialogOverlay.Push(new ConfirmDialog("Are you sure?", () =>
                                     {
-                                        collections.Collections.Remove(collection);
-                                        collections.SaveAllCollections();
+                                        collections.DeleteCollection(collection);
                                     }));
                                 }
                             }
@@ -103,7 +102,7 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
             nameTextBox.OnCommit += (sender, e) =>
             {
-                collections.SaveAllCollections();
+                collections.SaveCollection(collection);
             };
 
             coverBeatmapSetIdTextBox.OnCommit += (sender, e) =>

@@ -1,7 +1,6 @@
 ﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
-using System.Reflection;
 using osu.Game.Scoring;
 
 namespace PerformanceCalculatorGUI.Screens.MyCollections
@@ -21,6 +20,10 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
         // Used in delta mode for calculating expected deltas
         public double DeltaPercentage = 1;
 
+        internal CollectionScore()
+        {
+        }
+
         public CollectionScore(ScoreInfo score)
         {
             ID = score.ID;
@@ -30,13 +33,11 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
             ClientVersion = score.ClientVersion;
             Hash = score.Hash;
             DeletePending = score.DeletePending;
-
             TotalScore = score.TotalScore;
             TotalScoreWithoutMods = score.TotalScoreWithoutMods;
             TotalScoreVersion = score.TotalScoreVersion;
             LegacyTotalScore = score.LegacyTotalScore;
             BackgroundReprocessingFailed = score.BackgroundReprocessingFailed;
-
             MaxCombo = score.MaxCombo;
             Combo = score.Combo;
             Accuracy = score.Accuracy;
@@ -46,23 +47,24 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
             Ranked = score.Ranked;
             Position = score.Position;
             Date = score.Date;
-
             OnlineID = score.OnlineID;
             LegacyOnlineID = score.LegacyOnlineID;
             HasOnlineReplay = score.HasOnlineReplay;
             IsLegacyScore = score.IsLegacyScore;
-            RealmUser = score.RealmUser;
-
+            User = score.User;
             ModsJson = score.ModsJson;
             StatisticsJson = score.StatisticsJson;
             MaximumStatisticsJson = score.MaximumStatisticsJson;
-
             Statistics = score.Statistics;
             MaximumStatistics = score.MaximumStatistics;
-
             HitEvents = score.HitEvents;
             HealthGraph = score.HealthGraph;
 
+            foreach (var pause in score.Pauses)
+                Pauses.Add(pause);
+
+            foreach (var file in score.Files)
+                Files.Add(file);
         }
 
         public CollectionScore(ScoreInfo score, PpTarget target) : this(score)

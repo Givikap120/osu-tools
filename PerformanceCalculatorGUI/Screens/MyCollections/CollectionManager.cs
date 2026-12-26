@@ -3,142 +3,73 @@
 
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using Newtonsoft.Json;
-using osu.Framework.Bindables;
 using osu.Game.Extensions;
+
 namespace PerformanceCalculatorGUI.Screens.MyCollections
 {
     public abstract class CollectionManager
     {
         protected abstract string CollectionsDirectory { get; }
+        protected abstract string CollectionsFilePathOld { get; }
 
-        public BindableList<MyCollection> Collections { get; protected set; } = [];
+        protected static string FileName(string name) => name.GetValidFilename().Replace(' ', '_') + ".json";
 
-        protected abstract void Load();
-
-        private bool loaded = false;
-
-        public void EnsureLoaded()
-        {
-            if (loaded)
-                return;
-
-            Load();
-            loaded = true;
-        }
+        protected virtual string GetPath(MyCollection collection) =>
+            Path.Combine(CollectionsDirectory, FileName(collection.Name.Value));
 
         public void SaveCollection(MyCollection collection)
         {
-            if (!Directory.Exists(CollectionsDirectory))
-                Directory.CreateDirectory(CollectionsDirectory);
-
-            if (collection.Scores.Count == 0) return;
-
+            string? previous = collection.SavedPath;
+            string path = GetPath(collection);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             collection.EncodeScores();
 
-            // Make a safe filename from the collection name
-            const string extension = ".json";
-            string filename = collection.Name.Value.GetValidFilename().Replace(' ', '_');
-
-            filename = $"{filename}{extension}";
-
             string json = JsonConvert.SerializeObject(collection, Formatting.Indented);
-            File.WriteAllText(Path.Combine(CollectionsDirectory, filename), json);
-        }
+            File.WriteAllText(path + ".tmp", json);
+            File.Move(path + ".tmp", path, true);
+            collection.SavedPath = path;
 
-        public void SaveAllCollections()
-        {
-            if (!Directory.Exists(CollectionsDirectory))
-                Directory.CreateDirectory(CollectionsDirectory);
-
-            filterSameColletions();
-
-            foreach (string file in Directory.EnumerateFiles(CollectionsDirectory, "*.json"))
-                File.Delete(file);
-
-            foreach (var collection in Collections)
-                SaveCollection(collection);
-        }
-
-        private void filterSameColletions()
-        {
-            var filtered = Collections
-                            .GroupBy(c => c.Name)
-                            .Select(group => group
-                                .OrderByDescending(c => c.Scores.Count)
-                                .First())
-                            .ToList();
-
-            Collections.Clear();
-
-            foreach (var item in filtered)
-                Collections.Add(item);
+            if (previous != null && !string.Equals(previous, path, System.StringComparison.OrdinalIgnoreCase))
+                File.Delete(previous);
         }
     }
 
     public abstract class CollectionManager<T> : CollectionManager where T : MyCollection
     {
-        protected override void Load()
+        protected static T? ReadCollection(string path)
         {
-            Collections = [.. loadCollectionList(CollectionsDirectory)];
-            if (migrateOldCollections(Collections)) SaveAllCollections();
+            using var stream = File.OpenText(path);
+            using var reader = new JsonTextReader(stream);
+            var collection = JsonSerializer.CreateDefault().Deserialize<T>(reader);
+            if (collection != null)
+                collection.SavedPath = path;
+
+            return collection;
         }
 
-        private List<MyCollection> loadCollectionList(string folderPath)
-        {
-            if (!Directory.Exists(folderPath))
-                Directory.CreateDirectory(folderPath);
+        protected virtual bool AlreadySaved(T collection) => File.Exists(base.GetPath(collection));
 
-            var result = new List<MyCollection>();
-
-            foreach (string file in Directory.EnumerateFiles(folderPath, "*.json"))
-            {
-                string json = File.ReadAllText(file);
-                var collection = JsonConvert.DeserializeObject<T>(json);
-
-                if (collection == null)
-                    continue;
-
-                result.Add(collection);
-            }
-
-            return result;
-        }
-
-        #region legacy
-
-        protected abstract string CollectionsFilePathOld { get; }
-
-        private bool migrateOldCollections(BindableList<MyCollection> list)
+        protected void MigrateOldCollections()
         {
             if (!File.Exists(CollectionsFilePathOld))
-                return false;
+                return;
 
-            var collectionsOld = loadCollectionListOld();
+            var old = JsonConvert.DeserializeObject<List<T>>(File.ReadAllText(CollectionsFilePathOld));
+            if (old == null)
+                return;
 
-            foreach (var oldCollection in collectionsOld)
+            foreach (var collection in old)
             {
-                bool exists = list.Any(c => c.Name == oldCollection.Name);
-
-                if (!exists)
-                    list.Add(oldCollection);
+                if (collection.ScoreCount > 0 && !AlreadySaved(collection))
+                    SaveCollection(collection);
             }
 
-            File.Delete(CollectionsFilePathOld);
-            return true;
+            string backup = CollectionsFilePathOld + ".bak";
+            if (File.Exists(backup))
+                backup += "." + System.Guid.NewGuid().ToString("N");
+
+            File.Move(CollectionsFilePathOld, backup);
         }
-
-        private List<T> loadCollectionListOld()
-        {
-            if (!File.Exists(CollectionsFilePathOld)) return [];
-
-            var result = JsonConvert.DeserializeObject<List<T>>(File.ReadAllText(CollectionsFilePathOld)) ?? [];
-            result = result.Where(c => c.EncodedScores.Count > 0).ToList();
-
-            return result;
-        }
-
-        #endregion
     }
 }

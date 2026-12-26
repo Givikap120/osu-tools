@@ -12,6 +12,9 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 {
     public class MyCollection
     {
+        [JsonIgnore]
+        internal string? SavedPath { get; set; }
+
         [JsonProperty("version")]
         public int Version { get; set; }
 
@@ -24,26 +27,23 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
         [JsonProperty("ruleset_id")]
         public int RulesetId { get; set; }
 
-        [JsonProperty("scores")]
+        [JsonProperty("scores", Order = 1)]
         public List<string> EncodedScores { get; protected set; } = [];
-
-        private readonly Lazy<BindableList<CollectionScore>> scores;
 
         [JsonIgnore]
         public BindableList<CollectionScore> Scores => scores.Value;
 
         [JsonIgnore]
-        public int ScoreCount => scores.IsValueCreated
-            ? Scores.Count
-            : EncodedScores.Count;
+        public int ScoreCount => scores.IsValueCreated ? Scores.Count : EncodedScores.Count;
+
+        private readonly Lazy<BindableList<CollectionScore>> scores;
 
         public MyCollection()
         {
             scores = new Lazy<BindableList<CollectionScore>>(decodeScores);
         }
 
-        public MyCollection(string name, int coverBeatmapSetId, int rulesetId)
-            : this()
+        public MyCollection(string name, int coverBeatmapSetId, int rulesetId) : this()
         {
             Name.Value = name;
             CoverBeatmapSetId.Value = coverBeatmapSetId.ToString();
@@ -56,7 +56,6 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                 return;
 
             var encoded = new List<string>(Scores.Count);
-
             foreach (var score in Scores)
                 encoded.Add(encodeScore(score));
 
@@ -67,7 +66,6 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
         private BindableList<CollectionScore> decodeScores()
         {
             var result = new BindableList<CollectionScore>();
-
             foreach (string score in EncodedScores)
                 result.Add(decodeScore(score, Version));
 
@@ -95,8 +93,8 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
             using (var memoryStream = new MemoryStream(byteArray))
             using (var reader = new BinaryReader(memoryStream))
             {
-                var scoreInfo = ScoreInfoCacheManager.ReadScore(reader, version);
-                var collectionScore = new CollectionScore(scoreInfo);
+                var collectionScore = new CollectionScore();
+                ScoreInfoCacheManager.ReadScore(reader, version, collectionScore);
                 if (version < 1) return collectionScore;
 
                 collectionScore.MasterPP = reader.ReadDouble();

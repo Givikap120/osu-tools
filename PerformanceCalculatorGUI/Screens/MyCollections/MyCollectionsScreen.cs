@@ -87,6 +87,8 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
         [BackgroundDependencyLoader]
         private void load()
         {
+            collections.EnsureLoaded();
+
             InternalChildren = new Drawable[]
             {
                 new Box

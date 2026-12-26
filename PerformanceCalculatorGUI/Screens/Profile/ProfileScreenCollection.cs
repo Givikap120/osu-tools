@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -19,6 +18,7 @@ using osu.Game.Scoring;
 using PerformanceCalculatorGUI.Components;
 using PerformanceCalculatorGUI.Configuration;
 using PerformanceCalculatorGUI.Screens.MyCollections;
+using ButtonState = PerformanceCalculatorGUI.Components.ButtonState;
 
 namespace PerformanceCalculatorGUI.Screens.Profile
 {
@@ -27,46 +27,42 @@ namespace PerformanceCalculatorGUI.Screens.Profile
         [Resolved]
         private ProfileCollectionManager collections { get; set; } = null!;
 
-        private ProfileCollection? getCollection(string username)
+        private ProfileCollection? currentProfile;
+
+        private Task resetPlayerCollectionFromServer(string username)
         {
-            var collection = (ProfileCollection?)collections.Collections.FirstOrDefault(
-                c => (((ProfileCollection)c).Player.Value?.IsThisUsername(username) ?? false) && (c.RulesetId == ruleset.Value.OnlineID));
-            if (collection == null) return null;
+            int rulesetId = ruleset.Value.OnlineID;
+            var previous = currentProfile;
+            currentProfile = null;
+            currentPlayer = null;
 
-            currentPlayer = collection.Player.Value;
-
-            return collection;
-        }
-
-        private void resetPlayerCollectionFromServer(string username)
-        {
-            var task = calculateProfilesFromServer([username]);
-
-            task.ContinueWith(c =>
+            return calculateProfilesFromServer([username], plays =>
             {
-                if (currentPlayer == null) return;
+                var player = currentPlayer;
+                if (player == null || plays.Count == 0)
+                    return;
 
-                var collection = getCollection(username);
-                if (collection == null)
+                var collection = new ProfileCollection(player, rulesetId)
                 {
-                    collection = new ProfileCollection(currentPlayer, ruleset.Value.OnlineID);
-                    collections.Collections.Add(collection);
-                }
+                    BonusPp = playcountBonusPP
+                };
 
-                collection.RulesetId = ruleset.Value.OnlineID;
-                collection.Player.Value = currentPlayer;
-                collection.BonusPp = playcountBonusPP;
+                if (previous != null && previous.RulesetId == rulesetId && previous.Player.Value.IsThisUsername(username))
+                    collection.SavedPath = previous.SavedPath;
 
-                collection.Scores.Clear();
-                convertChildrenToCollectionScoreIfNeeded();
-
-                foreach (var drawableScore in scores.Children)
+                foreach (var play in plays)
                 {
-                    var score = drawableScore.Score.Score;
-                    if (score != null) collection.Scores.Add((CollectionScore)score);
+                    var score = new CollectionScore((ScoreInfo)play.Score, PpTarget.Master);
+                    play.Score = score;
+                    collection.Scores.Add(score);
                 }
 
                 collections.SaveCollection(collection);
+                Schedule(() =>
+                {
+                    if (currentPlayer == player)
+                        currentProfile = collection;
+                });
             });
         }
 
@@ -93,23 +89,48 @@ namespace PerformanceCalculatorGUI.Screens.Profile
 
             scores.Clear();
 
-            var collection = getCollection(username);
-            var collectionScores = collection?.Scores ?? Enumerable.Empty<CollectionScore>();
-
-            if (!collectionScores.Any())
-            {
-                resetPlayerCollectionFromServer(username);
-                return Task.CompletedTask;
-            }
-
+            int rulesetId = ruleset.Value.OnlineID;
+            var token = calculationCancellatonToken.Token;
+            currentProfile = null;
+            currentPlayer = null;
             loadingLayer.Show();
+            calculationButton.State.Value = ButtonState.Loading;
 
             var plays = new List<ExtendedScore>();
 
             return Task.Run(async () =>
             {
+                var collection = collections.Find(username, rulesetId);
+                if (token.IsCancellationRequested)
+                    return;
+
+                if (collection == null || collection.ScoreCount == 0)
+                {
+                    var started = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    using var cancellation = token.Register(() => started.TrySetCanceled());
+                    Schedule(() =>
+                    {
+                        if (token.IsCancellationRequested)
+                        {
+                            started.TrySetCanceled();
+                            return;
+                        }
+
+                        cancellation.Dispose();
+                        currentProfile = collection;
+                        started.TrySetResult(resetPlayerCollectionFromServer(username));
+                    });
+                    await started.Task.Unwrap().ConfigureAwait(false);
+                    return;
+                }
+
                 Schedule(() =>
                 {
+                    if (token.IsCancellationRequested)
+                        return;
+
+                    currentProfile = collection;
+                    currentPlayer = collection.Player.Value;
                     if (userPanel != null)
                         userPanelContainer.Remove(userPanel, true);
 
@@ -127,9 +148,9 @@ namespace PerformanceCalculatorGUI.Screens.Profile
 
                 var rulesetInstance = ruleset.Value.CreateInstance();
 
-                foreach (CollectionScore score in collectionScores)
+                foreach (CollectionScore score in collection.Scores)
                 {
-                    if (calculationCancellatonToken == null || calculationCancellatonToken.IsCancellationRequested)
+                    if (token.IsCancellationRequested)
                         return;
 
                     var working = ProcessorWorkingBeatmap.FromFileOrId(score.BeatmapInfo!.OnlineID.ToString(), cachePath: configManager.GetBindable<string>(Settings.CachePath).Value);
@@ -145,11 +166,11 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                     var difficultyAttributes = difficultyCalculator.Calculate(mods);
                     var performanceCalculator = rulesetInstance.CreatePerformanceCalculator();
 
-                    if (performanceCalculator == null || calculationCancellatonToken == null || calculationCancellatonToken.IsCancellationRequested)
+                    if (performanceCalculator == null || token.IsCancellationRequested)
                         return;
 
                     double livePP = this.GetLivePP(score);
-                    var perfAttributes = await (performanceCalculator.CalculateAsync(parsedScore.ScoreInfo, difficultyAttributes, calculationCancellatonToken.Token)).ConfigureAwait(false)!;
+                    var perfAttributes = await (performanceCalculator.CalculateAsync(parsedScore.ScoreInfo, difficultyAttributes, token)).ConfigureAwait(false)!;
 
                     var play = new ExtendedScore(score, livePP, difficultyAttributes, perfAttributes);
                     plays.Add(play);
@@ -198,7 +219,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
                     };
                 });
 
-            }, calculationCancellatonToken.Token).ContinueWith(t =>
+            }, token).ContinueWith(t =>
             {
                 Logger.Log(t.Exception?.ToString(), level: LogLevel.Error);
                 notificationDisplay.Display(new Notification(t.Exception?.Flatten().Message));
@@ -219,7 +240,7 @@ namespace PerformanceCalculatorGUI.Screens.Profile
         public SwitchButton DeltaModeCheckbox => deltaModeCheckbox;
         public CollectionManager Collections => collections;
         public RoundedButton OverwriteValuesButton => overwriteValuesButton;
-        public MyCollection? CurrentCollection => collections.Collections.FirstOrDefault(c => ((ProfileCollection)c).Player.Value == currentPlayer);
+        public MyCollection? CurrentCollection => currentProfile?.Player.Value == currentPlayer ? currentProfile : null;
         public void UpdateSorting() => updateSorting(sorting.Value);
         public void PrepareScoresBeforeUpdate() => convertChildrenToCollectionScoreIfNeeded();
     }
