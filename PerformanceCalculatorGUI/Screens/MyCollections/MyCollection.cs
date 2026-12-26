@@ -27,14 +27,23 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
         [JsonProperty("scores")]
         public List<string> EncodedScores { get; protected set; } = [];
 
+        private readonly Lazy<BindableList<CollectionScore>> scores;
+
         [JsonIgnore]
-        public BindableList<CollectionScore> Scores { get; private set; } = [];
+        public BindableList<CollectionScore> Scores => scores.Value;
+
+        [JsonIgnore]
+        public int ScoreCount => scores.IsValueCreated
+            ? Scores.Count
+            : EncodedScores.Count;
 
         public MyCollection()
         {
+            scores = new Lazy<BindableList<CollectionScore>>(decodeScores);
         }
 
         public MyCollection(string name, int coverBeatmapSetId, int rulesetId)
+            : this()
         {
             Name.Value = name;
             CoverBeatmapSetId.Value = coverBeatmapSetId.ToString();
@@ -43,25 +52,26 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
         public void EncodeScores()
         {
-            EncodedScores.Clear();
-            Version = ScoreInfoCacheManager.VERSION;
+            if (!scores.IsValueCreated)
+                return;
+
+            var encoded = new List<string>(Scores.Count);
 
             foreach (var score in Scores)
-            {
-                string encodedScore = encodeScore(score);
-                EncodedScores.Add(encodedScore);
-            }
+                encoded.Add(encodeScore(score));
+
+            EncodedScores = encoded;
+            Version = ScoreInfoCacheManager.VERSION;
         }
 
-        public void DecodeScores()
+        private BindableList<CollectionScore> decodeScores()
         {
-            Scores.Clear();
+            var result = new BindableList<CollectionScore>();
 
             foreach (string score in EncodedScores)
-            {
-                var decodedScore = decodeScore(score, Version);
-                Scores.Add(decodedScore);
-            }
+                result.Add(decodeScore(score, Version));
+
+            return result;
         }
 
         private static string encodeScore(CollectionScore score)

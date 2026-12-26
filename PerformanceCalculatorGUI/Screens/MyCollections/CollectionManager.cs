@@ -7,8 +7,6 @@ using System.Linq;
 using Newtonsoft.Json;
 using osu.Framework.Bindables;
 using osu.Game.Extensions;
-using PerformanceCalculatorGUI.Configuration;
-
 namespace PerformanceCalculatorGUI.Screens.MyCollections
 {
     public abstract class CollectionManager
@@ -17,9 +15,18 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
         public BindableList<MyCollection> Collections { get; protected set; } = [];
 
-        public CollectionManager() => Load();
-
         protected abstract void Load();
+
+        private bool loaded = false;
+
+        public void EnsureLoaded()
+        {
+            if (loaded)
+                return;
+
+            Load();
+            loaded = true;
+        }
 
         public void SaveCollection(MyCollection collection)
         {
@@ -28,15 +35,12 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
             if (collection.Scores.Count == 0) return;
 
-            collection.Version = ScoreInfoCacheManager.VERSION;
             collection.EncodeScores();
 
             // Make a safe filename from the collection name
             const string extension = ".json";
             string filename = collection.Name.Value.GetValidFilename().Replace(' ', '_');
 
-            //IEnumerable<string> existingExports = Directory.EnumerateFiles(folderPath, $"{filename}*{extension}").Concat(Directory.EnumerateDirectories(folderPath));
-            //filename = NamingUtils.GetNextBestFilename(existingExports, $"{filename}{extension}");
             filename = $"{filename}{extension}";
 
             string json = JsonConvert.SerializeObject(collection, Formatting.Indented);
@@ -96,7 +100,6 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
                 if (collection == null)
                     continue;
 
-                collection.DecodeScores();
                 result.Add(collection);
             }
 
@@ -132,11 +135,6 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
             var result = JsonConvert.DeserializeObject<List<T>>(File.ReadAllText(CollectionsFilePathOld)) ?? [];
             result = result.Where(c => c.EncodedScores.Count > 0).ToList();
-
-            foreach (var collection in result)
-            {
-                collection.DecodeScores();
-            }
 
             return result;
         }
