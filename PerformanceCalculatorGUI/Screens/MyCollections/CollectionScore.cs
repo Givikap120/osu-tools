@@ -23,28 +23,46 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
 
         public CollectionScore(ScoreInfo score)
         {
-            var flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            ID = score.ID;
+            BeatmapInfo = score.BeatmapInfo;
+            BeatmapHash = score.BeatmapHash;
+            Ruleset = score.Ruleset;
+            ClientVersion = score.ClientVersion;
+            Hash = score.Hash;
+            DeletePending = score.DeletePending;
 
-            // Copy fields
-            foreach (var field in typeof(ScoreInfo).GetFields(flags))
-            {
-                if (field.IsStatic)
-                    continue;
+            TotalScore = score.TotalScore;
+            TotalScoreWithoutMods = score.TotalScoreWithoutMods;
+            TotalScoreVersion = score.TotalScoreVersion;
+            LegacyTotalScore = score.LegacyTotalScore;
+            BackgroundReprocessingFailed = score.BackgroundReprocessingFailed;
 
-                field.SetValue(this, field.GetValue(score));
-            }
+            MaxCombo = score.MaxCombo;
+            Combo = score.Combo;
+            Accuracy = score.Accuracy;
+            PP = score.PP;
+            Rank = score.Rank;
+            Passed = score.Passed;
+            Ranked = score.Ranked;
+            Position = score.Position;
+            Date = score.Date;
 
-            // Copy properties
-            foreach (var prop in typeof(ScoreInfo).GetProperties(flags))
-            {
-                if (!prop.CanRead || !prop.CanWrite)
-                    continue;
+            OnlineID = score.OnlineID;
+            LegacyOnlineID = score.LegacyOnlineID;
+            HasOnlineReplay = score.HasOnlineReplay;
+            IsLegacyScore = score.IsLegacyScore;
+            RealmUser = score.RealmUser;
 
-                if (prop.GetIndexParameters().Length > 0) // skip indexers
-                    continue;
+            ModsJson = score.ModsJson;
+            StatisticsJson = score.StatisticsJson;
+            MaximumStatisticsJson = score.MaximumStatisticsJson;
 
-                prop.SetValue(this, prop.GetValue(score));
-            }
+            Statistics = score.Statistics;
+            MaximumStatistics = score.MaximumStatistics;
+
+            HitEvents = score.HitEvents;
+            HealthGraph = score.HealthGraph;
+
         }
 
         public CollectionScore(ScoreInfo score, PpTarget target) : this(score)
