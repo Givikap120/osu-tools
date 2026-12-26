@@ -1,8 +1,9 @@
 ﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
 using System.Threading;
-using System.Threading.Tasks;
+using osu.Framework.Logging;
 using osu.Framework.Allocation;
 using osu.Framework.Extensions;
 using osu.Framework.Graphics;
@@ -96,27 +97,49 @@ namespace PerformanceCalculatorGUI.Screens.MyCollections
             {
                 nameText.Current = Collection.Name;
 
-                updateBackgroundTexture();
-
-                Collection.CoverBeatmapSetId.ValueChanged += _ => updateBackgroundTexture();
+                Collection.CoverBeatmapSetId.BindValueChanged(e => updateBackgroundTexture(e.NewValue), true);
             }
             else
                 nameText.Text = "+";
         }
 
-        private void updateBackgroundTexture()
+        private async void updateBackgroundTexture(string beatmapSetId)
         {
             cancellationToken?.Cancel();
+            cancellationToken?.Dispose();
             cancellationToken = new CancellationTokenSource();
 
-            Task.Run(async () =>
+            var token = cancellationToken.Token;
+
+            if (!int.TryParse(beatmapSetId, out int id) || id <= 0)
             {
-                var texture = await textures.GetAsync($"https://assets.ppy.sh/beatmaps/{Collection.CoverBeatmapSetId}/covers/cover.jpg", cancellationToken.Token);
-                if (cancellationToken.IsCancellationRequested)
+                backgroundSprite.Texture = null;
+                return;
+            }
+
+            try
+            {
+                string url = $"https://assets.ppy.sh/beatmaps/{id}/covers/cover.jpg";
+
+                var texture = await textures.GetAsync(url, token).ConfigureAwait(false);
+
+                if (token.IsCancellationRequested)
                     return;
 
-                Schedule(() => backgroundSprite.Texture = texture);
-            }, cancellationToken.Token);
+                if (texture == null)
+                    Logger.Log($"Failed to load collection cover: {url}", level: LogLevel.Error);
+
+                Schedule(() =>
+                {
+                    if (!token.IsCancellationRequested)
+                        backgroundSprite.Texture = texture;
+                });
+            }
+            catch (OperationCanceledException) {}
+            catch (Exception ex)
+            {
+                Logger.Error(ex, $"Failed to load collection cover {beatmapSetId}");
+            }
         }
 
         protected override bool OnHover(HoverEvent e)
