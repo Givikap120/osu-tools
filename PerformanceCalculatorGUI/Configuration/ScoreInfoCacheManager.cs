@@ -18,13 +18,13 @@ namespace PerformanceCalculatorGUI.Configuration
 
         public static string CacheFileName => @"scores.cache";
 
-        private RealmAccess realm;
+        private readonly Lazy<RealmAccess> realm;
         private bool isCacheRelevant;
 
         public ScoreInfoCacheManager(GameHost gameHost, string lazerPath)
         {
             string realmPath = Path.Combine(lazerPath, @"client.realm");
-            realm = RulesetHelper.GetRealmAccess(gameHost, lazerPath);
+            realm = new Lazy<RealmAccess>(() => RulesetHelper.GetRealmAccess(gameHost, lazerPath));
 
             if (File.Exists(CacheFileName))
             {
@@ -82,7 +82,7 @@ namespace PerformanceCalculatorGUI.Configuration
         private List<ScoreInfo> writeToCache()
         {
             Logger.Log("Getting scores from realm...");
-            var scores = realm.Run(r => r.All<ScoreInfo>().Detach());
+            var scores = realm.Value.Run(r => r.All<ScoreInfo>().Detach());
 
             using (var stream = new FileStream(CacheFileName, FileMode.Create, FileAccess.Write))
             using (var writer = new BinaryWriter(stream))
